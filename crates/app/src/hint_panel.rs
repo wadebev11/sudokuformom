@@ -10,6 +10,7 @@ pub fn HintPanel(
     let instruction = move || {
         hint.with(|hint| match hint {
             Some(Hint::Mistake(_)) => "Tap Hint again to clear it.",
+            Some(Hint::CrossedOutAnswer(..)) => "Tap Hint again to put it back in your notes.",
             Some(hint) if hint.places_a_number() => "Tap Hint again to fill it in.",
             _ => "Tap Hint again to cross those numbers out of your notes.",
         })

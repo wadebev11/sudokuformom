@@ -184,3 +184,19 @@ fn undoing_a_crossed_out_note_brings_its_elimination_back() {
     game.undo();
     assert_eq!(game.hint(), Some(Hint::Step(step)));
 }
+
+#[test]
+fn crossing_out_a_cells_answer_is_pointed_out_and_applying_puts_it_back() {
+    let mut game = Game::new(grid(EASY_PUZZLE), Difficulty::Easy);
+    let Some(Hint::Step(step)) = game.clone().hint() else {
+        panic!("expected a step")
+    };
+    let (cell, digit) = step.placement.unwrap();
+    cross_out(&mut game, cell, digit);
+
+    let hint = game.hint().unwrap();
+    assert_eq!(hint, Hint::CrossedOutAnswer(cell, digit));
+    game.apply_hint(&hint);
+    assert_ne!(game.pencil_marks(cell) & (1 << digit), 0);
+    assert_ne!(game.hint(), Some(hint));
+}

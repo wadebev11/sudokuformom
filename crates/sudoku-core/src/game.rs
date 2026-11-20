@@ -215,6 +215,14 @@ impl Game {
         self.marks.crossed_out[cell] & digit_bit(digit) != 0
     }
 
+    /// An empty cell whose answer the player crossed out of its Pencil Marks.
+    pub(crate) fn crossed_out_answer(&self) -> Option<(Cell, Digit)> {
+        (0..CELL_COUNT)
+            .filter(|cell| self.value(*cell).is_none())
+            .map(|cell| (cell, self.solution.get(cell)))
+            .find(|(cell, answer)| self.is_crossed_out(*cell, *answer))
+    }
+
     fn uncrossed_candidates(&self, board: &Grid, cell: Cell) -> DigitSet {
         board.candidates(cell) & !self.marks.crossed_out[cell]
     }
@@ -267,11 +275,12 @@ impl Game {
         }
     }
 
-    /// Clears a Mistake, places a number, or crosses Candidates out of the
+    /// Clears a Mistake, puts a crossed-out answer back, places a number, or crosses Candidates out of the
     /// Pencil Marks, filling in a cell's marks first if it has none.
     pub fn apply_hint(&mut self, hint: &Hint) {
         match hint {
             Hint::Mistake(cell) => self.erase(*cell),
+            Hint::CrossedOutAnswer(cell, digit) => self.toggle_pencil_mark(*cell, *digit),
             Hint::Step(step) => match step.placement {
                 Some((cell, digit)) => self.enter(cell, digit),
                 None => {
