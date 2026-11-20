@@ -13,13 +13,21 @@ struct PlayerMarks {
     entries: Grid,
     #[serde(with = "pencil_mark_list")]
     pencil_marks: [DigitSet; CELL_COUNT],
+    /// Pencil Marks the player removed, which notes alone can't tell apart from ones never written.
+    #[serde(default = "no_digits", with = "pencil_mark_list")]
+    crossed_out: [DigitSet; CELL_COUNT],
+}
+
+fn no_digits() -> [DigitSet; CELL_COUNT] {
+    [0; CELL_COUNT]
 }
 
 impl PlayerMarks {
     fn empty() -> Self {
         PlayerMarks {
             entries: Grid::empty(),
-            pencil_marks: [0; CELL_COUNT],
+            pencil_marks: no_digits(),
+            crossed_out: no_digits(),
         }
     }
 }
@@ -185,14 +193,30 @@ impl Game {
             self.record_for_undo();
             self.marks.entries.set(cell, 0);
             self.marks.pencil_marks[cell] = 0;
+            self.marks.crossed_out[cell] = 0;
         }
     }
 
     pub fn toggle_pencil_mark(&mut self, cell: Cell, digit: Digit) {
         if self.is_editable(cell) && self.value(cell).is_none() {
             self.record_for_undo();
-            self.marks.pencil_marks[cell] ^= digit_bit(digit);
+            let bit = digit_bit(digit);
+            if self.marks.pencil_marks[cell] & bit != 0 {
+                self.marks.pencil_marks[cell] &= !bit;
+                self.marks.crossed_out[cell] |= bit;
+            } else {
+                self.marks.pencil_marks[cell] |= bit;
+                self.marks.crossed_out[cell] &= !bit;
+            }
         }
+    }
+
+    pub(crate) fn is_crossed_out(&self, cell: Cell, digit: Digit) -> bool {
+        self.marks.crossed_out[cell] & digit_bit(digit) != 0
+    }
+
+    fn uncrossed_candidates(&self, board: &Grid, cell: Cell) -> DigitSet {
+        board.candidates(cell) & !self.marks.crossed_out[cell]
     }
 
     /// True when some empty cell has no Pencil Marks yet, so filling them in would change something.
@@ -210,7 +234,7 @@ impl Game {
                 .filter(|cell| self.lacks_pencil_marks(*cell))
                 .collect();
             for cell in cells {
-                self.marks.pencil_marks[cell] = board.candidates(cell);
+                self.marks.pencil_marks[cell] = self.uncrossed_candidates(&board, cell);
             }
         }
     }
@@ -254,11 +278,11 @@ impl Game {
                     self.record_for_undo();
                     let board = self.board();
                     for (cell, digit) in &step.eliminations {
-                        let marks = &mut self.marks.pencil_marks[*cell];
-                        if *marks == 0 {
-                            *marks = board.candidates(*cell);
+                        if self.marks.pencil_marks[*cell] == 0 {
+                            self.marks.pencil_marks[*cell] =
+                                self.uncrossed_candidates(&board, *cell);
                         }
-                        *marks &= !digit_bit(*digit);
+                        self.marks.pencil_marks[*cell] &= !digit_bit(*digit);
                     }
                 }
             },

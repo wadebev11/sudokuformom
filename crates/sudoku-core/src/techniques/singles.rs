@@ -41,7 +41,7 @@ pub(super) fn naked_single(board: &LogicBoard) -> Option<Step> {
                     )
                 } else {
                     format!(
-                        "The only number left for {} is {digit}. Every other number is already in its row, column or box, or was ruled out by an earlier hint.",
+                        "The only number left for {} is {digit}. Every other number is already in its row, column or box, or has already been ruled out.",
                         cell_name(cell)
                     )
                 },

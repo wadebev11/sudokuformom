@@ -2,7 +2,7 @@ mod common;
 
 use common::{EASY_PUZZLE, EXPERT_PUZZLE, grid};
 use sudoku_core::hint::Hint;
-use sudoku_core::{Difficulty, Game};
+use sudoku_core::{Cell, Difficulty, Digit, Game, Step};
 
 #[test]
 fn a_mistake_is_pointed_out_before_anything_else_and_applying_clears_it() {
@@ -115,6 +115,72 @@ fn a_naked_single_that_needs_an_earlier_hint_says_so() {
     assert!(explanations[1].starts_with("The three highlighted cells in row 4"));
     assert_eq!(
         explanations[2],
-        "The only number left for row 4, column 1 is 9. Every other number is already in its row, column or box, or was ruled out by an earlier hint."
+        "The only number left for row 4, column 1 is 9. Every other number is already in its row, column or box, or has already been ruled out."
     );
+}
+
+fn first_elimination_step(game: &mut Game) -> Step {
+    let mut hint = game.clone().hint().unwrap();
+    while hint.places_a_number() {
+        game.apply_hint(&hint);
+        hint = game.clone().hint().unwrap();
+    }
+    let Hint::Step(step) = hint else {
+        panic!("expected a step")
+    };
+    step
+}
+
+fn cross_out(game: &mut Game, cell: Cell, digit: Digit) {
+    if game.pencil_marks(cell) & (1 << digit) == 0 {
+        game.toggle_pencil_mark(cell, digit);
+    }
+    game.toggle_pencil_mark(cell, digit);
+}
+
+#[test]
+fn eliminations_the_player_crossed_out_are_skipped() {
+    let mut game = Game::new(grid(EXPERT_PUZZLE), Difficulty::Expert);
+    let step = first_elimination_step(&mut game);
+    for (cell, digit) in &step.eliminations {
+        cross_out(&mut game, *cell, *digit);
+    }
+    assert_ne!(game.hint(), Some(Hint::Step(step)));
+}
+
+#[test]
+fn a_partly_crossed_out_step_shows_only_the_rest() {
+    let mut game = Game::new(grid(EXPERT_PUZZLE), Difficulty::Expert);
+    let step = first_elimination_step(&mut game);
+    assert!(step.eliminations.len() > 1);
+    let (cell, digit) = step.eliminations[0];
+    cross_out(&mut game, cell, digit);
+
+    let Some(Hint::Step(shown)) = game.hint() else {
+        panic!("expected a step")
+    };
+    assert_eq!(shown.technique, step.technique);
+    assert_eq!(shown.eliminations, step.eliminations[1..]);
+}
+
+#[test]
+fn putting_a_crossed_out_note_back_brings_its_elimination_back() {
+    let mut game = Game::new(grid(EXPERT_PUZZLE), Difficulty::Expert);
+    let step = first_elimination_step(&mut game);
+    let (cell, digit) = step.eliminations[0];
+    cross_out(&mut game, cell, digit);
+    game.toggle_pencil_mark(cell, digit);
+    assert_eq!(game.hint(), Some(Hint::Step(step)));
+}
+
+#[test]
+fn undoing_a_crossed_out_note_brings_its_elimination_back() {
+    let mut game = Game::new(grid(EXPERT_PUZZLE), Difficulty::Expert);
+    let step = first_elimination_step(&mut game);
+    let (cell, digit) = step.eliminations[0];
+    game.toggle_pencil_mark(cell, digit);
+    game.toggle_pencil_mark(cell, digit);
+    game.undo();
+    game.undo();
+    assert_eq!(game.hint(), Some(Hint::Step(step)));
 }

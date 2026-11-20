@@ -59,7 +59,7 @@ An optional setting, off by default, that enters the number in every Naked Singl
 _Avoid_: Auto-fill, auto-place
 
 **Hint**:
-The simplest Technique that makes progress on the current board, shown with the cells involved and an explanation. Applying it places a number or makes Eliminations from the Pencil Marks. If the board has a Mistake, the Hint points that out instead.
+The simplest Technique that makes progress on the current board, shown with the cells involved and an explanation. Applying it places a number or makes Eliminations from the Pencil Marks. Eliminations the player already crossed out of her Pencil Marks, or that an earlier Hint showed, are left out. If the board has a Mistake, the Hint points that out instead.
 _Avoid_: Tip
 
 **Problem Report**:

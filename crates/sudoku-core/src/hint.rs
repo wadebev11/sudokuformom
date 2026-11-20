@@ -58,8 +58,8 @@ impl Hint {
 
 impl Game {
     /// Finds the simplest next step from the numbers on the board, ignoring
-    /// Pencil Marks as evidence. Steps that only remove Candidates an earlier
-    /// Hint already showed are skipped, so repeated Hints keep moving forward.
+    /// Pencil Marks as evidence. Eliminations the player already crossed out,
+    /// or an earlier Hint showed, are left out, so repeated Hints keep moving forward.
     pub fn hint(&mut self) -> Option<Hint> {
         let hint = match (0..CELL_COUNT).find(|cell| self.is_mistake(*cell)) {
             Some(cell) => Some(Hint::Mistake(cell)),
@@ -77,20 +77,28 @@ impl Game {
         while found.is_none()
             && let Some(step) = board.next_step()
         {
-            if self.was_shown(&step) {
+            let unseen = self.without_known_eliminations(&step);
+            if unseen.placement.is_none() && unseen.eliminations.is_empty() {
                 board.apply(&step);
             } else {
-                found = Some(step);
+                found = Some(unseen);
             }
         }
         found
     }
 
-    fn was_shown(&self, step: &Step) -> bool {
-        step.placement.is_none()
-            && step
+    fn without_known_eliminations(&self, step: &Step) -> Step {
+        Step {
+            eliminations: step
                 .eliminations
                 .iter()
-                .all(|elimination| self.shown_eliminations.contains(elimination))
+                .filter(|(cell, digit)| {
+                    !self.is_crossed_out(*cell, *digit)
+                        && !self.shown_eliminations.contains(&(*cell, *digit))
+                })
+                .copied()
+                .collect(),
+            ..step.clone()
+        }
     }
 }
